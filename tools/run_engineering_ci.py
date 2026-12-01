@@ -18,6 +18,16 @@ NTFS_MODULES = ("tests.cross_language.test_a0_inventory_shadow", "tests.cross_la
 LOCAL_ONLY = ["full-carrier benchmarks and source-bound archived Solana captures",
               "historical 43/27-case full acceptance closures and executable digests",
               "remaining prototype/kernel/controller suites outside this selected CI profile"]
+COMPRESSION_GATE_MODULES = ("test_gate", "test_xl43", "test_xl44", "test_q2.DecisionTests", "test_q2.SyntaxTests", "test_q2.CLITests")
+COMPRESSION_GATE_ACCEPTED = ("1A-rgt-and-length", "1B-xxxix-recovery", "1C-xl43-future-quotient", "1D-xliv-prefix")
+COMPRESSION_GATE_EXCLUDED = ("lifecycle-ledger", "two-ring-comparator")
+LIFECYCLE_LEDGER_MODULES = ("test_ledger",)
+LIFECYCLE_LEDGER_ACCEPTED = ("selected-absorption-chain", "proper-arc-placement-fibre", "literal-endpoint-complete-log-fibre")
+LIFECYCLE_LEDGER_EXCLUDED = ("two-ring-comparator", "compression-gate")
+TWO_RING_MODULES = ("test_comparator",)
+TWO_RING_ACCEPTED = ("unordered-partition", "literal-placement", "complete-log", "extremal-family-not-generic")
+TWO_RING_EXCLUDED = ("compression-gate", "lifecycle-ledger")
+APPLICATION_PROFILES = ("compression-gate", "lifecycle-ledger", "two-ring-comparator")
 
 
 def command(out, name, argv, timeout=900):
@@ -32,6 +42,90 @@ def outcome(result):
     if not result.wasSuccessful(): return "FAILED"
     if result.skipped or result.testsRun == 0: return "UNRESOLVED_COVERAGE"
     return "PASS_SELECTED_CHECKS"
+
+
+def compression_gate(out):
+    """Accept the completed compression gate. Later cases are not this job."""
+    app = ROOT / "applications" / "event_causal_consumers"
+    saved = sys.path[:]
+    sys.path.insert(0, str(app))
+    try:
+        loader = unittest.TestLoader()
+        suite = unittest.TestSuite()
+        for name in COMPRESSION_GATE_MODULES:
+            suite.addTests(loader.loadTestsFromName(name))
+        with (out / "compression-gate.unittest.log").open("x", encoding="utf-8") as handle:
+            result = unittest.TextTestRunner(stream=handle, verbosity=2).run(suite)
+    finally:
+        sys.path[:] = saved
+    record = {"status": outcome(result), "tests_run": result.testsRun,
+              "modules": list(COMPRESSION_GATE_MODULES),
+              "accepted_scope": list(COMPRESSION_GATE_ACCEPTED),
+              "not_accepted_by_this_job": list(COMPRESSION_GATE_EXCLUDED),
+              "skipped": [{"test": test.id(), "reason": reason, "status": "NOT_EXECUTED"}
+                          for test, reason in result.skipped],
+              "failures": [test.id() for test, _ in result.failures],
+              "errors": [test.id() for test, _ in result.errors]}
+    (out / "compression-gate.json").write_text(json.dumps(record, indent=2) + "\n")
+    if record["status"] != "PASS_SELECTED_CHECKS":
+        raise RuntimeError("compression-gate acceptance incomplete/failed")
+    return record
+
+
+def lifecycle_ledger(out):
+    """Accept the three ledger queries. The compression gate and two-ring comparator are not this job."""
+    app = ROOT / "applications" / "lifecycle_ledger"
+    saved = sys.path[:]
+    sys.path.insert(0, str(app))
+    try:
+        loader = unittest.TestLoader()
+        suite = unittest.TestSuite()
+        for name in LIFECYCLE_LEDGER_MODULES:
+            suite.addTests(loader.loadTestsFromName(name))
+        with (out / "lifecycle-ledger.unittest.log").open("x", encoding="utf-8") as handle:
+            result = unittest.TextTestRunner(stream=handle, verbosity=2).run(suite)
+    finally:
+        sys.path[:] = saved
+    record = {"status": outcome(result), "tests_run": result.testsRun,
+              "modules": list(LIFECYCLE_LEDGER_MODULES),
+              "accepted_scope": list(LIFECYCLE_LEDGER_ACCEPTED),
+              "not_accepted_by_this_job": list(LIFECYCLE_LEDGER_EXCLUDED),
+              "skipped": [{"test": test.id(), "reason": reason, "status": "NOT_EXECUTED"}
+                          for test, reason in result.skipped],
+              "failures": [test.id() for test, _ in result.failures],
+              "errors": [test.id() for test, _ in result.errors]}
+    (out / "lifecycle-ledger.json").write_text(json.dumps(record, indent=2) + "\n")
+    if record["status"] != "PASS_SELECTED_CHECKS":
+        raise RuntimeError("lifecycle-ledger acceptance incomplete/failed")
+    return record
+
+
+def two_ring_comparator(out):
+    """Accept the three cost targets and the extremal-family label. No shortest-path search is this job."""
+    app = ROOT / "applications" / "two_ring_comparator"
+    saved = sys.path[:]
+    sys.path.insert(0, str(app))
+    try:
+        loader = unittest.TestLoader()
+        suite = unittest.TestSuite()
+        for name in TWO_RING_MODULES:
+            suite.addTests(loader.loadTestsFromName(name))
+        with (out / "two-ring-comparator.unittest.log").open("x", encoding="utf-8") as handle:
+            result = unittest.TextTestRunner(stream=handle, verbosity=2).run(suite)
+    finally:
+        sys.path[:] = saved
+    record = {"status": outcome(result), "tests_run": result.testsRun,
+              "modules": list(TWO_RING_MODULES),
+              "accepted_scope": list(TWO_RING_ACCEPTED),
+              "not_accepted_by_this_job": list(TWO_RING_EXCLUDED),
+              "skipped": [{"test": test.id(), "reason": reason, "status": "NOT_EXECUTED"}
+                          for test, reason in result.skipped],
+              "failures": [test.id() for test, _ in result.failures],
+              "errors": [test.id() for test, _ in result.errors]}
+    (out / "two-ring-comparator.json").write_text(json.dumps(record, indent=2) + "\n")
+    if record["status"] != "PASS_SELECTED_CHECKS":
+        raise RuntimeError("two-ring-comparator acceptance incomplete/failed")
+    return record
 
 
 def test_suite(names, out, label):
@@ -85,7 +179,8 @@ def run(profile, out):
     report = {"schema": "sof-runtime.internal-engineering-ci.v0", "profile": profile, "platform": sys.platform,
               "status": "INCOMPLETE", "not_executed": list(LOCAL_ONLY), "release_or_tag_created": False}
     try:
-        report["sof_guard"] = guard()
+        if profile not in APPLICATION_PROFILES:
+            report["sof_guard"] = guard()
         command(out, "python-environment", [sys.executable, "-m", "pip", "freeze"])
         if profile == "sof":
             from applications.shared_a0_extraction_review.sof_gate import run as sof_run
@@ -94,6 +189,15 @@ def run(profile, out):
             if tests["skipped"]: raise RuntimeError("SOF selected tests skipped")
             report["legacy_cross_language"] = test_suite(["tests.cross_language.test_plugin_protocol", "tests.cross_language.test_rust_positive_word_plugin"], out, "legacy-cross-language")
             report["not_executed"] += ["A0 NTFS controls: separate Windows job", "A0 portable Rust controls: separate portable job"]
+        elif profile == "compression-gate":
+            report["compression_gate"] = compression_gate(out)
+            report["not_executed"] += list(COMPRESSION_GATE_EXCLUDED)
+        elif profile == "lifecycle-ledger":
+            report["lifecycle_ledger"] = lifecycle_ledger(out)
+            report["not_executed"] += list(LIFECYCLE_LEDGER_EXCLUDED)
+        elif profile == "two-ring-comparator":
+            report["two_ring_comparator"] = two_ring_comparator(out)
+            report["not_executed"] += list(TWO_RING_EXCLUDED)
         elif profile == "a0-portable":
             crate(out, "a0-mechanical-core", "test"); crate(out, "a0-inventory-inspector", "build")
             command(out, "core-format", ["cargo", "fmt", "--check", "--manifest-path", str(ROOT/"plugins/rust/a0-mechanical-core/Cargo.toml")])
@@ -133,7 +237,8 @@ def run(profile, out):
             if os.name != "nt": raise RuntimeError("NTFS optimized subprocess requires Windows")
             report["ntfs_tests"] = ntfs_suite(out)
         else: raise ValueError("unknown CI profile")
-        report["sof_guard_after"] = guard()
+        if profile not in APPLICATION_PROFILES:
+            report["sof_guard_after"] = guard()
         report["status"] = "PASS_SELECTED_CHECKS"
     except Exception as e:
         report["status"] = "FAILED_OR_UNRESOLVED"; report["error"] = str(e)
@@ -145,5 +250,5 @@ def run(profile, out):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("profile", choices=("sof", "a0-portable", "malecns-profile", "a0-ntfs", "_ntfs-tests")); p.add_argument("--out", type=Path, required=True)
+    p.add_argument("profile", choices=("sof", "compression-gate", "lifecycle-ledger", "two-ring-comparator", "a0-portable", "malecns-profile", "a0-ntfs", "_ntfs-tests")); p.add_argument("--out", type=Path, required=True)
     a = p.parse_args(); print(json.dumps(run(a.profile, a.out), sort_keys=True))

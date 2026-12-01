@@ -4,6 +4,7 @@ Shares the declared data types and typed value interpreter, but imports no
 producer step, decode, saturation, or admission function.
 """
 
+from .certificate import audit_lengths
 from .common import IMPLEMENTATION_STATUS, InputError, ResourceLimit, digest
 from .model import AbsRecord, Event, Summary
 from .request import prepare
@@ -109,8 +110,13 @@ def verify_rejection(raw, result):
             index = command_labels.index(label)
             need(left["guards"][index]["value"] and right["guards"][index]["value"], "T guards not both enabled")
             need(left["after"]["q"] != right["after"]["q"], "no successor separation")
+        kind = clause["kind"]
+        certificate = audit_lengths(
+            request.env.n, len(request.env.seed), kind, len(left["word"]), len(right["word"]),
+            len(left["after"]["word"]) if kind == "T" else None,
+            len(right["after"]["word"]) if kind == "T" else None)
         return {**base, "status": "VALID_REJECTION_WITNESS", "request_sha256": request.sha256,
-                "clause": clause, "canonical_compiler_admission": False}
+                "clause": clause, "certificate": certificate, "canonical_compiler_admission": False}
     except WitnessError as exc:
         return {**base, "status": "INVALID_REJECTION_WITNESS", "detail": str(exc)}
     except InputError as exc:
