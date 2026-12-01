@@ -1,10 +1,19 @@
 """Syntax-wide finite Q2 admission with actual predecessor-history witnesses."""
 
+from .certificate import seal
 from .common import IMPLEMENTATION_STATUS, InputError, ResourceLimit, digest
 from .model import saturate
 from .request import prepare
 from .syntax import evaluate
 from .values import encode, leaves
+from .xl43 import applies as xl43_applies, observe as xl43_observe
+from .xl44 import observe as xl44_observe
+from .xxxix import recover
+
+
+def _unresolved(paper, exc, reason):
+    return {"status": "UNRESOLVED", "reason": reason, "detail": str(exc) or type(exc).__name__,
+            "paper": paper, "paper_version": "1.0"}
 
 
 def observation(request, summary, word):
@@ -74,7 +83,7 @@ def check(raw):
                                         for name, expr in request.reports]},
                   "command_labels": [c.label for c in request.commands]}
         if not domain.summaries:
-            return {**result, "status": "EMPTY_REGISTERED_DOMAIN", "vacuous": True}
+            return seal({**result, "status": "EMPTY_REGISTERED_DOMAIN", "vacuous": True}, request.env)
         status, clause, left, right, size = decide(request, domain)
         result.update(status=status, q_states=size)
         if clause is not None:
@@ -89,9 +98,29 @@ def check(raw):
                     item["after"] = {"word": word + command.letter, "q": encode(q_next, request.env)}
                 witness[key] = item
             result["witness"] = witness
+        if status == "PASS_EXACT":
+            try:
+                result["xxxix_recovery"] = recover(request.env, request.selected, domain, request.budget)
+            except (ResourceLimit, RecursionError, MemoryError) as exc:
+                result["xxxix_recovery"] = _unresolved("Paper XXXIX", exc, "resource")
+            except Exception as exc:
+                result["xxxix_recovery"] = _unresolved("Paper XXXIX", exc, "incomplete")
+        if xl43_applies(request.env, request.selected):
+            try:
+                result["xl43"] = xl43_observe(request.env.n, request.budget)
+            except (ResourceLimit, RecursionError, MemoryError) as exc:
+                result["xl43"] = _unresolved("Paper XLIII", exc, "resource")
+            except Exception as exc:
+                result["xl43"] = _unresolved("Paper XLIII", exc, "incomplete")
+            try:
+                result["xl44"] = xl44_observe(request.env.n, budget=request.budget)
+            except (ResourceLimit, RecursionError, MemoryError) as exc:
+                result["xl44"] = _unresolved("Paper XLIV", exc, "resource")
+            except Exception as exc:
+                result["xl44"] = _unresolved("Paper XLIV", exc, "incomplete")
         result["evaluation_steps"] = request.budget.steps
-        return result
+        return seal(result, request.env)
     except InputError as exc:
-        return {**base, "status": "INVALID_INPUT", "detail": str(exc)}
+        return seal({**base, "status": "INVALID_INPUT", "detail": str(exc)})
     except (ResourceLimit, RecursionError, MemoryError) as exc:
-        return {**base, "status": "UNRESOLVED_LIMIT", "detail": str(exc) or type(exc).__name__}
+        return seal({**base, "status": "UNRESOLVED_LIMIT", "detail": str(exc) or type(exc).__name__})

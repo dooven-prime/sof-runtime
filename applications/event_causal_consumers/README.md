@@ -66,6 +66,53 @@ python -B -m unittest discover -s applications/event_causal_consumers -p test_q2
 The pipeline sends the produced rejection JSON directly to the verifier;
 no pre-existing `rejection.json` file is required.
 
+`check` also attaches an Event-Causal Compression Gate v0 evidence envelope.
+The Q2 status remains the decision. Evidence identities are separate: the
+request SHA-256, the Q2 decision-source SHA-256, and the separate SHA-256
+values of the XXXIX, XLIII, and XLIV adapters. Named citations identify
+Paper XL, XXXIX, XLIII, and XLIV.
+A citation names a frozen paper version and theorem contract. It is not a
+digest of that paper and it is not a proof that the Python code matches it.
+
+A pass binds the declared consumer to the Q2 causal summary. On a pass it
+also replays the Paper XXXIX placed-fusion forest and placed forward UFE
+along the generated log. `RECOVERED` means both representations reproduce
+the selected origin, later absorptions, current carrier, and Carry/Absorb
+continuations. It does not claim minimality or that the forest-to-Gamma
+decoder is injective. `RECOVERY_DEFECT` means that completed check found an
+inconsistency. A resource stop or an exception before the check finishes is
+`UNRESOLVED`. Either one leaves `PASS_EXACT` in place. A rejection does not
+receive this binding. A rejection records the failed field and compares the
+two witness lengths with the conditional complete-log code-list bound
+`B(n,m) = n^m * sum_{j=0}^{m-1} 3^(m*j)`. `WITHIN_CODE_LIST_BOUND` and
+`CERTIFICATE_LENGTH_DEFECT` are certificate evidence. A length defect does
+not replace `FAIL_READ`, `FAIL_GUARD`, or `FAIL_SUCCESSOR`, and this check
+does not shorten the witness or treat the causal-summary count as the cover
+size. Python correspondence with the Lean complete-log model is not
+established. `verify` repeats the same length audit after replay and still
+returns `VALID_REJECTION_WITNESS` when the histories separate.
+
+When the request is the Paper XLIII model—at least three sites, the identity
+singleton seed, `d(1)=0`, ports `(0,1)`, and selected pair `{0,1}`—a separate
+future-event record is attached. Its key is `Sink`, `(Pre, P_x)`, or
+`(Reg, P_x)` from Theorem 6.1. For `n=3,4,5` the finite check compares those
+keys with the generated future-event congruence, checks that equal keys have
+the same one-step output and quotient successor, and replays a distinguishing
+word of length at most `6n-10` for every pair of distinct keys. That bound
+belongs only to this observer and model. The all-`n` statement remains the
+theorem. This record does not change `q` or the R/G/T status.
+
+On that same fixed model, a Paper XLIV record adds a prefix depth `j` beside
+the future-event key. For `j>=1`, `L_j` is `bot` before registration and,
+after registration, the origin together with the first `j` selected
+absorption records, marked short or saturated. Depth `j=0` is future-only:
+its label does not retain the registration origin. Different labels are
+separated by the current label report. Different future-event keys reuse a
+replayed XLIII word. The finite class count is computed on the generated
+domain. The growth base, the critical-window ratio, and the relative count
+above `theta=1/3` are cited from Paper XLIV and are not read off that finite
+count. This record does not change Q2, the XXXIX recovery, or the XLIII key.
+
 The CLI is a local script, not an installed `sof` command. It reads JSON and
 writes a decision to stdout; it does not create a report, receipt, or source
 artifact. Either JSON input may use `-` for stdin, but not both simultaneously.
