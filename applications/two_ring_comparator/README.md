@@ -43,3 +43,14 @@ From the repository root:
 ```powershell
 python -B -m unittest discover -s applications/two_ring_comparator -p test_comparator.py
 ```
+
+The corresponding scoped CI entry is:
+
+```powershell
+python -B tools/run_engineering_ci.py two-ring-comparator --out runs/ci/manual/two-ring-comparator
+```
+
+Use a new output directory. This selection does not run the compression gate
+or lifecycle ledger. The [application CI guide](../../tests/README.md#application-ci-profiles)
+describes prerequisites and result files. These are source-checkout checks,
+not an installed `v0.5.0` workflow or a new shortest-path search.

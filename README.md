@@ -59,6 +59,10 @@ The [CI scope table](docs/internal/ENGINEERING_MILESTONE_REVIEW.md#ci-gates)
 distinguishes portable checks, Windows NTFS checks and unexecuted local-data
 audits. A skip or a platform exclusion is never counted as a passed test.
 
+The four [application CI profiles](tests/README.md#application-ci-profiles)
+have separate source-checkout commands and acceptance scopes. They are not
+new installed `v0.5.0` runtime workflows.
+
 ## Boundary
 
 The repository supports two related paths. The open execution path is usable

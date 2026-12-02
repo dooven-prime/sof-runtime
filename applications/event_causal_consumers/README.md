@@ -152,6 +152,21 @@ language would have to be injective on the generated causal-summary image:
 the four base reads already expose all of Gamma. This is not a claim that
 the forest-to-Gamma decoder is injective or globally minimal.
 
+## Scoped CI
+
+From the repository root, run the current compression-gate selection with:
+
+```powershell
+python -B tools/run_engineering_ci.py compression-gate --out runs/ci/manual/compression-gate
+```
+
+This checks Q2 decision/evidence isolation, XXXIX recovery, and the finite
+XLIII/XLIV observer controls. It excludes the older pinned-source operator
+controls, the lifecycle ledger, and the two-ring comparator. The output
+directory must be new. See the [application CI guide](../../tests/README.md#application-ci-profiles)
+for prerequisites, results, and the separately selected observation-obligation
+checks. These source-checkout tests are not part of the `v0.5.0` wheel.
+
 ## Historical Fixed-Control Scope
 
 The runner saturates exactly three fixed environment/selected-event pairs:

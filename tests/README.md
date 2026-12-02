@@ -85,3 +85,46 @@ artifact-digest equality, separate-process validator metadata, structured
 exit failure, and orchestrator-owned artifact paths. It discovers Cargo from
 `CARGO`, `PATH`, or `~/.cargo/bin`; when Cargo is absent, only this optional
 cross-language class is skipped.
+
+## Application CI Profiles
+
+These four profiles run from a current source checkout, not from the
+historical `v0.5.0` tag or its installed wheel. They need Python 3.11+ and
+the repository's test sources. Their selected fixtures need no Rust build,
+external credentials, or sibling RIME checkout. Install the checkout first:
+
+```powershell
+python -m pip install -e .
+```
+
+| Profile | Selected acceptance | Case documentation |
+|---|---|---|
+| `compression-gate` | Q2 decision/evidence isolation, XXXIX recovery, and finite XLIII/XLIV observer checks | [Event-causal controls](../applications/event_causal_consumers/README.md#scoped-ci) |
+| `lifecycle-ledger` | Selected chains, proper-arc placement fibres, and literal-endpoint complete-log fibres | [Lifecycle ledger](../applications/lifecycle_ledger/README.md) |
+| `two-ring-comparator` | Partition, literal-placement and complete-log costs; extremal-family labelling | [Two-ring comparator](../applications/two_ring_comparator/README.md) |
+| `observation-obligation` | Typed envelopes, the three declared adapters, treatment-record verification, and a separate fixed-fixture incremental/fresh comparison | [Observation obligations](../applications/observation_obligation/README.md#ci-and-source-identity) |
+
+Run each selection explicitly from the repository root:
+
+```powershell
+python -B tools/run_engineering_ci.py compression-gate --out runs/ci/manual/compression-gate
+python -B tools/run_engineering_ci.py lifecycle-ledger --out runs/ci/manual/lifecycle-ledger
+python -B tools/run_engineering_ci.py two-ring-comparator --out runs/ci/manual/two-ring-comparator
+python -B tools/run_engineering_ci.py observation-obligation --out runs/ci/manual/observation-obligation
+python -O -B tools/run_engineering_ci.py observation-obligation --out runs/ci/manual/observation-obligation-optimized
+```
+
+Each output directory must be absent before the command starts. Use a new
+directory for a rerun; an existing result is never accepted as a fresh run.
+Outputs include `ci-result.json`, per-selection JSON summaries, and test logs.
+The observation profile records its core checks and full comparison separately
+and checks the protected SOF inventory before and after execution. Empty or
+skipped selections are incomplete, not passes.
+
+The [CI workflow](../.github/workflows/ci.yml) runs all four profiles on Python
+3.11 and 3.13, and repeats observation obligations with `-O`. These application
+jobs do not replace the separate SOF compatibility, wheel, Rust, or Windows
+NTFS jobs. The compression selection does not run the older pinned-source
+operator controls or every application test. The finite full comparison is
+not added to ordinary queries, and completion-record checks are not domain
+execution receipts, dependency discovery, or external-use authorization.

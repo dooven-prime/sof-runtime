@@ -136,6 +136,10 @@ cannot pass. The protected SOF source inventory is checked before and after
 this profile. CI output is generated under `runs/ci/` and is not a committed
 execution receipt.
 
+See the [application CI guide](../../tests/README.md#application-ci-profiles)
+for prerequisites and the other three selections. Every `--out` directory
+must be new; use a fresh path when repeating a command.
+
 ```powershell
 python -B tools/run_engineering_ci.py observation-obligation --out runs/ci/obligation-normal
 python -O -B tools/run_engineering_ci.py observation-obligation --out runs/ci/obligation-optimized
