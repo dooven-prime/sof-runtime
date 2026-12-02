@@ -1,6 +1,8 @@
 """Syntax-wide finite Q2 admission with actual predecessor-history witnesses."""
 
-from .certificate import seal
+import copy
+
+from .certificate import DECISIONS, evidence_for, unfinished_evidence
 from .common import IMPLEMENTATION_STATUS, InputError, ResourceLimit, digest
 from .model import saturate
 from .request import prepare
@@ -69,6 +71,34 @@ def decide(request, domain):
     return "PASS_EXACT", None, None, None, len(fibers)
 
 
+def _evidence_budget(budget):
+    budget.tick()
+
+
+def bind_evidence(normative, env=None, budget=None):
+    """Freeze the normative result, then build evidence on an independent copy.
+
+    An evidence exception, including one raised after the working copy was
+    mutated, does not change the frozen decision and does not grant current use.
+    """
+    frozen = copy.deepcopy(normative)
+    try:
+        if budget is not None and frozen.get("status") in DECISIONS:
+            _evidence_budget(budget)
+        evidence = evidence_for(copy.deepcopy(frozen), env)
+    except (ResourceLimit, RecursionError, MemoryError) as exc:
+        evidence = unfinished_evidence("resource", exc)
+    except InputError as exc:
+        evidence = unfinished_evidence("exception", exc)
+    except OSError as exc:
+        evidence = unfinished_evidence("seal", exc)
+    except Exception as exc:
+        evidence = unfinished_evidence("unfinished", exc)
+    delivered = copy.deepcopy(frozen)
+    delivered["evidence"] = evidence
+    return delivered
+
+
 def check(raw):
     base = {"implementation_status": IMPLEMENTATION_STATUS,
             "canonical_compiler_admission": False, "domain_complete": False}
@@ -83,7 +113,8 @@ def check(raw):
                                         for name, expr in request.reports]},
                   "command_labels": [c.label for c in request.commands]}
         if not domain.summaries:
-            return seal({**result, "status": "EMPTY_REGISTERED_DOMAIN", "vacuous": True}, request.env)
+            return bind_evidence({**result, "status": "EMPTY_REGISTERED_DOMAIN", "vacuous": True},
+                                 request.env, request.budget)
         status, clause, left, right, size = decide(request, domain)
         result.update(status=status, q_states=size)
         if clause is not None:
@@ -119,8 +150,9 @@ def check(raw):
             except Exception as exc:
                 result["xl44"] = _unresolved("Paper XLIV", exc, "incomplete")
         result["evaluation_steps"] = request.budget.steps
-        return seal(result, request.env)
+        return bind_evidence(result, request.env, request.budget)
     except InputError as exc:
-        return seal({**base, "status": "INVALID_INPUT", "detail": str(exc)})
+        return bind_evidence({**base, "status": "INVALID_INPUT", "detail": str(exc)})
     except (ResourceLimit, RecursionError, MemoryError) as exc:
-        return seal({**base, "status": "UNRESOLVED_LIMIT", "detail": str(exc) or type(exc).__name__})
+        return bind_evidence({**base, "status": "UNRESOLVED_LIMIT",
+                              "detail": str(exc) or type(exc).__name__})

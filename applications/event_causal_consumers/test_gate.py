@@ -1,17 +1,29 @@
 """Evidence envelope for the compression gate. Q2 statuses stay unchanged."""
 
+import copy
 import unittest
 
 from unittest.mock import patch
 
 from q2.certificate import (
     Q2_DECISION_FILES, XXXIX_ADAPTER_FILES, XL43_ADAPTER_FILES, XL44_ADAPTER_FILES,
-    audit_lengths, complete_log_code_bound, source_identities,
+    audit_lengths, complete_log_code_bound, evidence_for, source_identities,
 )
-from q2.common import ResourceLimit
+from q2.common import InputError, ResourceLimit
 from q2.engine import check
 from q2.replay import verify_rejection
 from q2_examples import controls
+
+
+NORMATIVE_FIELDS = (
+    "implementation_status", "canonical_compiler_admission", "domain_complete",
+    "request_sha256", "domain", "types", "command_labels", "status", "q_states",
+    "witness", "vacuous", "detail", "evaluation_steps", "xxxix_recovery", "xl43", "xl44",
+)
+
+
+def normative(result):
+    return {key: copy.deepcopy(result[key]) for key in NORMATIVE_FIELDS if key in result}
 
 
 class BoundTests(unittest.TestCase):
@@ -127,6 +139,102 @@ class GateTests(unittest.TestCase):
             result = check(controls()["gamma_n2"])
         self.assertEqual(result["status"], "PASS_EXACT")
         self.assertEqual(result["evidence"]["model"]["xxxix_forest_ufe"], "RECOVERY_DEFECT")
+
+    def test_evidence_stage_does_not_rewrite_a_completed_decision(self):
+        raw = controls()["forget_ports"]
+        baseline = check(raw)
+        self.assertEqual(baseline["status"], "FAIL_READ")
+        self.assertTrue(baseline["evidence"]["current_use"])
+        self.assertEqual(baseline["evidence"]["stage"], "completed")
+        held = normative(baseline)
+
+        def alter_serialization(result, env=None):
+            evidence = evidence_for(result, env)
+            evidence["serialization"] = "altered"
+            return evidence
+
+        with patch("q2.engine.evidence_for", side_effect=alter_serialization):
+            altered = check(raw)
+        self.assertEqual(normative(altered), held)
+        self.assertEqual(altered["evidence"]["serialization"], "altered")
+        self.assertTrue(altered["evidence"]["current_use"])
+
+        def short_bound(n, m):
+            return 1
+
+        with patch("q2.certificate.complete_log_code_bound", side_effect=short_bound):
+            reaudited = check(raw)
+        self.assertEqual(normative(reaudited), held)
+        self.assertEqual(reaudited["evidence"]["certificate"]["length_status"], "CERTIFICATE_LENGTH_DEFECT")
+        self.assertEqual(reaudited["evidence"]["stage"], "completed")
+
+        def dirty(result, env=None):
+            result["status"] = "INVALID_INPUT"
+            result["witness"] = {"tampered": True}
+            raise KeyError("partial seal")
+
+        with patch("q2.certificate.audit_lengths", side_effect=InputError("audit rejected")):
+            isolated = check(raw)
+        self.assertEqual(normative(isolated), held)
+        self.assertEqual(isolated["status"], "FAIL_READ")
+        self.assertEqual(isolated["evidence"]["reason"], "exception")
+        self.assertFalse(isolated["evidence"]["current_use"])
+
+        injections = (
+            (InputError("audit rejected"), "exception"),
+            (KeyError("partial seal"), "unfinished"),
+            (OSError("seal target"), "seal"),
+            (ResourceLimit("evidence budget"), "resource"),
+        )
+        for exc, reason in injections:
+            with self.subTest(reason=reason):
+                with patch("q2.engine.evidence_for", side_effect=exc):
+                    isolated = check(raw)
+                self.assertEqual(normative(isolated), held)
+                self.assertEqual(isolated["status"], "FAIL_READ")
+                evidence = isolated["evidence"]
+                self.assertEqual(evidence["stage"], "unfinished")
+                self.assertEqual(evidence["reason"], reason)
+                self.assertFalse(evidence["current_use"])
+                self.assertFalse(evidence["mathematical_decision"])
+                self.assertNotIn("certificate", evidence)
+                if reason == "resource":
+                    self.assertEqual(evidence["limit"], "UNRESOLVED")
+
+        with patch("q2.engine.evidence_for", side_effect=dirty):
+            isolated = check(raw)
+        self.assertEqual(normative(isolated), held)
+        self.assertEqual(isolated["witness"]["clause"]["kind"], "R")
+        self.assertNotIn("tampered", isolated["witness"])
+        self.assertFalse(isolated["evidence"]["current_use"])
+
+    def test_validation_budget_stop_keeps_the_completed_decision(self):
+        raw = controls()["forget_ports"]
+        baseline = check(raw)
+        held = normative(baseline)
+
+        def exhaust(_budget):
+            raise ResourceLimit("validation budget")
+
+        with patch("q2.engine._evidence_budget", side_effect=exhaust):
+            stopped = check(raw)
+        self.assertEqual(normative(stopped), held)
+        self.assertEqual(stopped["status"], "FAIL_READ")
+        self.assertEqual(stopped["evidence"]["stage"], "unfinished")
+        self.assertEqual(stopped["evidence"]["reason"], "resource")
+        self.assertEqual(stopped["evidence"]["limit"], "UNRESOLVED")
+        self.assertFalse(stopped["evidence"]["current_use"])
+
+    def test_generation_budget_stop_has_no_completed_decision(self):
+        limited = controls()["gamma_n4"]
+        limited["resources"] = {"max_states": 1}
+        stopped = check(limited)
+        self.assertEqual(stopped["status"], "UNRESOLVED_LIMIT")
+        self.assertNotIn("q_states", stopped)
+        self.assertNotIn("witness", stopped)
+        self.assertFalse(stopped["evidence"]["current_use"])
+        self.assertFalse(stopped["evidence"]["mathematical_decision"])
+        self.assertEqual(stopped["evidence"]["scope_status"], "incomplete")
 
 
 if __name__ == "__main__":

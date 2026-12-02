@@ -78,6 +78,28 @@ jobs:
           name: two-ring-comparator-${{ matrix.python-version }}
           path: runs/ci/two-ring-comparator
 
+  observation-obligation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -e .
+      - name: Check declared obligations and fixed fixtures
+        run: python -B tools/run_engineering_ci.py observation-obligation --out runs/ci/observation-obligation/normal
+      - name: Repeat with Python optimization
+        run: python -O -B tools/run_engineering_ci.py observation-obligation --out runs/ci/observation-obligation/optimized
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: observation-obligation-${{ matrix.python-version }}
+          path: runs/ci/observation-obligation
+
   a0-portable:
     runs-on: ubuntu-latest
     steps:

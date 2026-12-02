@@ -34,6 +34,28 @@ class ReportingTests(unittest.TestCase):
         self.assertEqual(TWO_RING_ACCEPTED, ("unordered-partition", "literal-placement", "complete-log", "extremal-family-not-generic"))
         self.assertEqual(TWO_RING_EXCLUDED, ("compression-gate", "lifecycle-ledger"))
 
+    def test_obligation_core_and_full_comparison_keep_separate_scopes(self):
+        from tools.run_engineering_ci import (
+            APPLICATION_PROFILES, OBLIGATION_CORE_MODULES, OBLIGATION_FULL_MODULES,
+            OBLIGATION_EXCLUDED,
+        )
+        self.assertEqual(OBLIGATION_CORE_MODULES, ("test_envelope", "test_adapters", "test_treatment"))
+        self.assertEqual(OBLIGATION_FULL_MODULES, ("test_full_comparison",))
+        self.assertTrue(set(OBLIGATION_CORE_MODULES).isdisjoint(OBLIGATION_FULL_MODULES))
+        self.assertIn("execution-receipts", OBLIGATION_EXCLUDED)
+        self.assertNotIn("observation-obligation", APPLICATION_PROFILES)
+
+    def test_obligation_acceptance_restores_import_path_on_failed_checks(self):
+        import sys
+        from tools.run_engineering_ci import observation_obligation, OBLIGATION_CORE_MODULES
+        before = sys.path[:]
+        with patch("tools.run_engineering_ci.test_suite", side_effect=RuntimeError("incomplete")) as run:
+            with self.assertRaisesRegex(RuntimeError, "incomplete"):
+                observation_obligation(Path("unused-output"))
+        self.assertEqual(sys.path, before)
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[0], OBLIGATION_CORE_MODULES)
+
     def test_existing_protected_baseline_is_not_a_test_receipt(self):
         r = guard()
         self.assertEqual(r["status"], "MATCHED_PROTECTED_BYTES")
