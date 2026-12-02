@@ -74,6 +74,31 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(kept["identities"]["normative_result_id"], decision["identities"]["normative_result_id"])
         self.assertTrue(verify_envelope(kept)["ok"])
 
+    def test_rejection_identity_preserves_the_full_replay_request_binding(self):
+        raw = controls()["forget_ports"]
+        decision = compression.observe(raw)["domain_result"]
+        prior = compression.observe_rejection(raw, decision)
+        self.assertEqual(prior["inputs"]["query"]["request_sha256"], decision["request_sha256"])
+        for resources in ({"max_states": 100000}, {"max_seconds": 60.5}):
+            with self.subTest(resources=resources):
+                changed = copy.deepcopy(raw)
+                changed["resources"] = resources
+                before = copy.deepcopy(changed)
+                stale = compression.observe_rejection(changed, decision)
+                rebound = compression.observe(changed)["domain_result"]
+                fresh = compression.observe_rejection(changed, rebound)
+                self.assertEqual(stale["slots"]["projection"]["status"], "INVALID_REJECTION_WITNESS")
+                self.assertEqual(fresh["slots"]["projection"]["status"], "VALID_REJECTION_WITNESS")
+                self.assertEqual(fresh["inputs"]["query"]["request_sha256"], rebound["request_sha256"])
+                self.assertEqual(changed, before)
+                for other in (stale, fresh):
+                    self.assertTrue(verify_envelope(other)["ok"])
+                    self.assertEqual(prior["inputs"]["query"]["request"], other["inputs"]["query"]["request"])
+                    self.assertNotEqual(prior["identities"]["semantic_input_id"],
+                                        other["identities"]["semantic_input_id"])
+                    self.assertEqual(prior["identities"]["execution_closure_id"],
+                                     other["identities"]["execution_closure_id"])
+
     def test_pass_splits_q2_and_xxxix(self):
         observed = compression.observe(controls()["gamma_n2"])
         self.assertEqual(observed["domain_result"]["status"], "PASS_EXACT")

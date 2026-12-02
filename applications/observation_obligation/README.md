@@ -59,6 +59,12 @@ The two-ring adapter uses one contract per cost target. A finished
 `NOT_PRICED` result has a normative identity and still has
 `external_use_qualification = not_granted`.
 
+Q2's decision query excludes execution budgets. Rejection verification also
+binds the full request digest checked by replay, including its resource
+declaration. Changing those resources therefore creates a new rejection
+obligation; fractional limits enter this binding through the digest, not as
+floating-point values in the identity payload.
+
 ## Treatment
 
 Step 04 is `treatment.py`, profile `observation-obligation-treatment-v0`.

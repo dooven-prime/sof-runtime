@@ -137,9 +137,11 @@ I_result   = H(I_semantic, y)
 | `normative_result_id` | What did this obligation actually return? | Log timestamps, run numbers, seal time |
 
 `G` and `V` keep their own digests. They are not extra top-level identities.
-The execution budget is outside `I_semantic` and inside the execution
-record. A budget stop does not receive an `I_result` that presents itself
-as a completed mathematical result.
+Execution-only budgets are outside `I_semantic` and inside the execution
+record. A request digest used as a verifier's claim binding remains semantic
+input: rejection verification retains the full replay request digest, even
+when it covers resource declarations. A budget stop does not receive an
+`I_result` that presents itself as a completed mathematical result.
 
 A paper-version change that changes the observation contract opens a new
 obligation. A bibliographic link or an archive-location correction does not

@@ -56,6 +56,24 @@ class TreatmentTests(unittest.TestCase):
         self.assertTrue(verify_treatment(recorded)["ok"])
         self.assertFalse(verify_envelope(recorded)["ok"])
 
+    def test_rejection_resource_binding_change_is_a_new_obligation(self):
+        raw = controls()["forget_ports"]
+        decision = compression.observe(raw)["domain_result"]
+        prior = compression.observe_rejection(raw, decision)
+        self.assertEqual(decide(prior, _current(prior))["action"], "Reuse")
+        changed = copy.deepcopy(raw)
+        changed["resources"] = {"max_states": 100000}
+        fresh = compression.observe_rejection(changed, decision)
+        self.assertEqual(fresh["slots"]["projection"]["status"], "INVALID_REJECTION_WITNESS")
+        plan = decide(prior, _current(fresh))
+        self.assertEqual(plan["action"], "NewObligation")
+        self.assertIsNone(plan["retained_result_id"])
+        self.assertTrue(verify_treatment(plan)["ok"])
+        forged = copy.deepcopy(plan)
+        forged["action"] = "Reuse"
+        forged["retained_result_id"] = prior["identities"]["normative_result_id"]
+        self.assertFalse(verify_treatment(forged)["ok"])
+
     def test_validation_change_is_revalidate_and_keeps_the_result_identity(self):
         envelope = compression.observe(controls()["forget_ports"])["obligations"]["q2-decision"]
         current = _current(envelope, validation=_replace(envelope["inputs"]["validation"], "certificate.py", "c" * 64))

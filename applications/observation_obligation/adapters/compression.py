@@ -28,6 +28,7 @@ def _modules():
         _MODULES = {
             "check": importlib.import_module("q2.engine").check,
             "verify_rejection": importlib.import_module("q2.replay").verify_rejection,
+            "request_digest": importlib.import_module("q2.common").digest,
         }
     return _MODULES
 
@@ -85,12 +86,14 @@ def _subject(decision):
 
 def observe_rejection(raw, decision):
     """Rejection replay is its own obligation. ``audit_lengths`` is part of its generation."""
-    verdict = _modules()["verify_rejection"](raw, decision)
+    modules = _modules()
+    verdict = modules["verify_rejection"](raw, decision)
     finished = verdict.get("status") in {"VALID_REJECTION_WITNESS", "INVALID_REJECTION_WITNESS"}
     files = ("replay.py", "certificate.py", "common.py", "model.py", "request.py", "syntax.py", "values.py")
     return obligation(
         contract=_contract("rejection-verification", ["status", "clause", "certificate"]),
-        query={"request": _query(raw), "subject": _subject(decision)},
+        query={"request": _query(raw), "request_sha256": modules["request_digest"](raw),
+               "subject": _subject(decision)},
         generation=nodes(_Q2, files, "generation"),
         validation=nodes(_Q2, ("replay.py",), "validation"),
         record=_filled(verdict, ("status", "clause", "certificate")) if finished else {},
