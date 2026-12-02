@@ -27,6 +27,10 @@ LIFECYCLE_LEDGER_EXCLUDED = ("two-ring-comparator", "compression-gate")
 TWO_RING_MODULES = ("test_comparator",)
 TWO_RING_ACCEPTED = ("unordered-partition", "literal-placement", "complete-log", "extremal-family-not-generic")
 TWO_RING_EXCLUDED = ("compression-gate", "lifecycle-ledger")
+OBLIGATION_CORE_MODULES = ("test_envelope", "test_adapters", "test_treatment")
+OBLIGATION_FULL_MODULES = ("test_full_comparison",)
+OBLIGATION_ACCEPTED = ("typed-envelope", "three-declared-adapters", "treatment-record-consistency", "fixed-fixture-fresh-comparison")
+OBLIGATION_EXCLUDED = ("execution-receipts", "dependency-discovery", "external-use-qualification", "end-to-end-speedup")
 APPLICATION_PROFILES = ("compression-gate", "lifecycle-ledger", "two-ring-comparator")
 
 
@@ -141,6 +145,26 @@ def test_suite(names, out, label):
     return record
 
 
+def observation_obligation(out):
+    """Keep core checks and the finite full comparison as separate acceptances."""
+    saved = sys.path[:]
+    sys.path.insert(0, str(ROOT / "applications" / "observation_obligation"))
+    try:
+        core = test_suite(OBLIGATION_CORE_MODULES, out, "obligation-core")
+        full = test_suite(OBLIGATION_FULL_MODULES, out, "obligation-full-comparison")
+    finally:
+        sys.path[:] = saved
+    return {
+        "status": "PASS_SELECTED_CHECKS",
+        "python_optimization": sys.flags.optimize,
+        "core": core,
+        "fixed_fixture_comparison": full,
+        "accepted_scope": list(OBLIGATION_ACCEPTED),
+        "not_accepted_by_this_job": list(OBLIGATION_EXCLUDED),
+        "external_use_qualification": "not_granted",
+    }
+
+
 @contextmanager
 def fixture_temp_root(out):
     # Hosted Windows TEMP may contain RUNNER~1. That is correctly rejected by
@@ -198,6 +222,9 @@ def run(profile, out):
         elif profile == "two-ring-comparator":
             report["two_ring_comparator"] = two_ring_comparator(out)
             report["not_executed"] += list(TWO_RING_EXCLUDED)
+        elif profile == "observation-obligation":
+            report["observation_obligation"] = observation_obligation(out)
+            report["not_executed"] += list(OBLIGATION_EXCLUDED)
         elif profile == "a0-portable":
             crate(out, "a0-mechanical-core", "test"); crate(out, "a0-inventory-inspector", "build")
             command(out, "core-format", ["cargo", "fmt", "--check", "--manifest-path", str(ROOT/"plugins/rust/a0-mechanical-core/Cargo.toml")])
@@ -250,5 +277,5 @@ def run(profile, out):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("profile", choices=("sof", "compression-gate", "lifecycle-ledger", "two-ring-comparator", "a0-portable", "malecns-profile", "a0-ntfs", "_ntfs-tests")); p.add_argument("--out", type=Path, required=True)
+    p.add_argument("profile", choices=("sof", "compression-gate", "lifecycle-ledger", "two-ring-comparator", "observation-obligation", "a0-portable", "malecns-profile", "a0-ntfs", "_ntfs-tests")); p.add_argument("--out", type=Path, required=True)
     a = p.parse_args(); print(json.dumps(run(a.profile, a.out), sort_keys=True))

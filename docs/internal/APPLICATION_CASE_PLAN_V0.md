@@ -309,3 +309,8 @@ fixture claims that every `(H,Q)` has been priced by `J_n`.
   are outside these three acceptances.
 - A passing case is not an SOF report, a new carrier, or evidence that a
   production system is faster.
+
+The successor experiment is
+`docs/internal/OBSERVATION_OBLIGATION_PLAN_V0.md`. It asks which validation
+work can be omitted while a declared observation stays intact. It does not
+reopen these three acceptances, and it does not import P-01 or P-02.

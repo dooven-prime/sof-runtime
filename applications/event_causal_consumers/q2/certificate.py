@@ -7,6 +7,7 @@ R/G/T status, or establish that the Python log state matches the Lean model.
 """
 
 from pathlib import Path
+import copy
 import hashlib
 
 from .common import require
@@ -132,8 +133,28 @@ def _bind_recovery(model, recovery):
     return model
 
 
-def seal(result, env=None):
-    """Attach the gate envelope. The Q2 status stays the decision."""
+def unfinished_evidence(reason, exc):
+    """An evidence stage that did not finish. This is not an evidence defect."""
+    record = {
+        "case": CASE,
+        "version": VERSION,
+        "stage": "unfinished",
+        "reason": reason,
+        "detail": str(exc) or type(exc).__name__,
+        "current_use": False,
+        "mathematical_decision": False,
+        "scope_status": "incomplete",
+        "canonical_compiler_admission": False,
+        "note": "evidence stage did not finish; the normative decision is unchanged",
+    }
+    if reason == "resource":
+        record["limit"] = "UNRESOLVED"
+    return record
+
+
+def evidence_for(result, env=None):
+    """Build the evidence record from a copy. The caller's object is not written."""
+    result = copy.deepcopy(result)
     status = result.get("status")
     evidence = {
         "case": CASE,
@@ -187,5 +208,15 @@ def seal(result, env=None):
     identities = source_identities()
     identities["request_sha256"] = result.get("request_sha256")
     evidence["identities"] = identities
-    result["evidence"] = evidence
-    return result
+    evidence["stage"] = "completed"
+    # Local completion of this gate's evidence stage. A finished length defect
+    # can still leave this true. It is not an external mathematical authorization.
+    evidence["current_use"] = status in DECISIONS
+    return evidence
+
+
+def seal(result, env=None):
+    """Return a delivered copy. The caller's result object is not modified."""
+    delivered = copy.deepcopy(result)
+    delivered["evidence"] = evidence_for(result, env)
+    return delivered
